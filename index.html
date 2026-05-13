@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autotyper</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#ffffff;--bg2:#f5f5f3;--bg3:#eeede9;
+    --text:#1a1a1a;--text2:#666;--text3:#999;
+    --border:#e0dfd9;--border2:#ccc;
+    --accent:#1a1a1a;--accent-bg:#f0f0ee;
+    --green:#2d7a4f;--green-bg:#e8f5ee;
+    --red:#c0392b;--red-bg:#fdf0ee;
+    --blue:#1a5fa8;--blue-bg:#e8f0fb;
+    --radius:10px;--radius-sm:7px;
+    --shadow:0 1px 3px rgba(0,0,0,.07);
+  }
+  @media(prefers-color-scheme:dark){
+    :root{
+      --bg:#1c1c1c;--bg2:#252525;--bg3:#2e2e2e;
+      --text:#e8e8e8;--text2:#aaa;--text3:#666;
+      --border:#3a3a3a;--border2:#4a4a4a;
+      --accent:#e8e8e8;--accent-bg:#2e2e2e;
+      --green:#4caf7d;--green-bg:#1a2e22;
+      --red:#e57373;--red-bg:#2e1a1a;
+      --blue:#64a8e8;--blue-bg:#1a2035;
+    }
+  }
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg3);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* layout */
+  .app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+  .sidebar{background:var(--bg);border-right:1px solid var(--border);padding:0;display:flex;flex-direction:column;overflow-y:auto}
+  .main{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+
+  /* sidebar */
+  .sidebar-header{padding:20px 16px 12px;border-bottom:1px solid var(--border)}
+  .sidebar-header h1{font-size:16px;font-weight:600;letter-spacing:-.3px}
+  .sidebar-header p{font-size:12px;color:var(--text2);margin-top:2px}
+  .sidebar-section{padding:12px 16px}
+  .sidebar-section-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+  .session-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;border:1px solid transparent;margin-bottom:4px;transition:background .12s}
+  .session-item:hover{background:var(--bg2)}
+  .session-item.active{background:var(--bg2);border-color:var(--border)}
+  .session-item-info{flex:1;min-width:0}
+  .session-item-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .session-item-meta{font-size:11px;color:var(--text3)}
+  .session-item-del{opacity:0;font-size:16px;color:var(--text3);cursor:pointer;line-height:1;padding:2px 4px;border-radius:4px;transition:opacity .1s,color .1s}
+  .session-item:hover .session-item-del{opacity:1}
+  .session-item-del:hover{color:var(--red)}
+  .btn-new-session{display:flex;align-items:center;gap:6px;width:100%;padding:8px 10px;border-radius:var(--radius-sm);border:1px dashed var(--border2);background:none;color:var(--text2);cursor:pointer;font-size:13px;transition:background .12s,color .12s}
+  .btn-new-session:hover{background:var(--bg2);color:var(--text)}
+
+  /* cards */
+  .card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+  .card-title{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .card-title .badge{font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--bg2);color:var(--text2)}
+
+  /* form elements */
+  label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:500}
+  input[type=text],input[type=url],textarea,select{
+    width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);
+    background:var(--bg);color:var(--text);font-size:13px;font-family:inherit;
+    transition:border-color .15s,box-shadow .15s;outline:none
+  }
+  input[type=text]:focus,input[type=url]:focus,textarea:focus,select:focus{
+    border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,95,168,.12)
+  }
+  textarea{resize:vertical;min-height:100px;line-height:1.6}
+  .input-group{margin-bottom:14px}
+  .input-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .input-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px}
+
+  /* sliders */
+  .slider-row{display:grid;grid-template-columns:1fr 52px;align-items:center;gap:10px;margin-bottom:12px}
+  .slider-label{font-size:12px;color:var(--text2);font-weight:500;margin-bottom:3px}
+  input[type=range]{width:100%;height:4px;accent-color:var(--accent)}
+  .slider-val{font-size:13px;font-weight:500;text-align:right;color:var(--text)}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:var(--bg);color:var(--text);transition:background .12s,border-color .12s,transform .08s}
+  .btn:hover{background:var(--bg2)}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .btn-primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .btn-primary:hover{opacity:.88;background:var(--accent)}
+  .btn-danger{border-color:var(--red);color:var(--red)}
+  .btn-danger:hover{background:var(--red-bg)}
+  .btn-success{border-color:var(--green);color:var(--green)}
+  .btn-success:hover{background:var(--green-bg)}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* status / auth */
+  .auth-box{padding:14px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:13px;display:flex;align-items:center;gap:10px}
+  .auth-box.ok{border-color:var(--green);background:var(--green-bg);color:var(--green)}
+  .auth-box.err{border-color:var(--red);background:var(--red-bg);color:var(--red)}
+  .auth-box.info{border-color:var(--blue);background:var(--blue-bg);color:var(--blue)}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+  /* progress */
+  .progress-wrap{margin-top:14px}
+  .progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:5px}
+  .progress-track{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+
+  /* stats */
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .stat{background:var(--bg2);border-radius:var(--radius-sm);padding:10px 12px;text-align:center}
+  .stat-n{font-size:20px;font-weight:600}
+  .stat-l{font-size:11px;color:var(--text3);margin-top:2px}
+
+  /* log */
+  .log{font-family:monospace;font-size:12px;background:var(--bg2);border-radius:var(--radius-sm);padding:10px 12px;max-height:120px;overflow-y:auto;color:var(--text2);line-height:1.6;margin-top:12px}
+  .log-entry{margin-bottom:1px}
+  .log-entry.ok{color:var(--green)}
+  .log-entry.err{color:var(--red)}
+  .log-entry.warn{color:#b87800}
+
+  /* doc link display */
+  .doc-info{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg2);border-radius:var(--radius-sm);font-size:13px;margin-top:8px}
+  .doc-info-name{font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* setup steps */
+  .step{display:flex;gap:12px;margin-bottom:18px}
+  .step-num{width:24px;height:24px;border-radius:50%;background:var(--bg2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;margin-top:1px}
+  .step-body{flex:1}
+  .step-body p{font-size:13px;color:var(--text2);margin-top:4px;line-height:1.6}
+  code{font-family:monospace;background:var(--bg2);padding:1px 5px;border-radius:4px;font-size:12px;border:1px solid var(--border)}
+
+  /* tab switcher */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:20px}
+  .tab{padding:8px 14px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;color:var(--text2);font-weight:500;margin-bottom:-1px;transition:color .12s,border-color .12s}
+  .tab.active{color:var(--text);border-bottom-color:var(--accent)}
+  .tab-pane{display:none}
+  .tab-pane.active{display:block}
+
+  /* typing status overlay text */
+  .typing-status{font-size:13px;color:var(--text2);font-style:italic;margin-top:8px;min-height:18px}
+
+  .divider{height:1px;background:var(--border);margin:16px 0}
+
+  @media(max-width:700px){
+    .app{grid-template-columns:1fr}
+    .sidebar{display:none}
+    .input-row,.input-row-3,.stats-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>Autotyper</h1>
+      <p>Google Docs typing simulator</p>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">Sessions</div>
+      <div id="session-list"></div>
+      <button class="btn-new-session" onclick="newSession()">
+        <span style="font-size:16px">+</span> New session
+      </button>
+    </div>
+    <div style="flex:1"></div>
+    <div class="sidebar-section" style="border-top:1px solid var(--border)">
+      <div style="font-size:11px;color:var(--text3);line-height:1.6">
+        Sessions saved locally in your browser.<br>
+        Your API key never leaves this page.
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('type',this)">Type</div>
+      <div class="tab" onclick="switchTab('settings',this)">Settings</div>
+      <div class="tab" onclick="switchTab('setup',this)">Setup guide</div>
+    </div>
+
+    <!-- TAB: TYPE -->
+    <div class="tab-pane active" id="tab-type">
+
+      <!-- Session name -->
+      <div class="card">
+        <div class="card-title">Session</div>
+        <div class="input-group">
+          <label>Session name</label>
+          <input type="text" id="session-name" placeholder="My essay session" oninput="saveCurrentSession()">
+        </div>
+        <div class="input-group" style="margin-bottom:0">
+          <label>Google Docs URL</label>
+          <input type="url" id="doc-url" placeholder="https://docs.google.com/document/d/..." oninput="saveCurrentSession();parseDocId()">
+          <div id="doc-id-display" style="display:none" class="doc-info">
+            <span style="font-size:16px">📄</span>
+            <span class="doc-info-name" id="doc-id-text"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auth -->
+      <div class="card">
+        <div class="card-title">Google account <span id="auth-badge" class="badge">not connected</span></div>
+        <div id="auth-status" class="auth-box info">
+          <div class="dot"></div>
+          Sign in to allow writing to your Google Doc
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn btn-primary" id="btn-signin" onclick="startOAuth()">Sign in with Google</button>
+          <button class="btn" id="btn-signout" style="display:none" onclick="signOut()">Sign out</button>
+        </div>
+        <p style="font-size:11px;color:var(--text3);margin-top:10px">Uses Google Docs API (OAuth). Requires a Google Cloud project — see Setup guide.</p>
+      </div>
+
+      <!-- Text -->
+      <div class="card">
+        <div class="card-title">Text to type</div>
+        <div class="input-group">
+          <label>Paste your content below</label>
+          <textarea id="typing-text" placeholder="Type or paste your essay, code, or any text here…" rows="8" oninput="saveCurrentSession();updateCharCount()"></textarea>
+          <div style="font-size:11px;color:var(--text3);margin-top:4px;text-align:right"><span id="char-count">0</span> characters · <span id="word-count">0</span> words · est. <span id="time-est">—</span></div>
+        </div>
+        <div class="input-group" style="margin-bottom:0">
+          <label>Start position (character offset, 0 = beginning)</label>
+          <input type="text" id="start-pos" value="0" style="width:100px" oninput="saveCurrentSession()">
+        </div>
+      </div>
+
+      <!-- Run -->
+      <div class="card">
+        <div class="card-title">Run</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-start" onclick="startTyping()">▶ Start typing</button>
+          <button class="btn btn-danger" id="btn-stop" onclick="stopTyping()" disabled>■ Stop</button>
+          <button class="btn" onclick="resetRun()">↺ Reset</button>
+        </div>
+        <div class="typing-status" id="typing-status"></div>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="prog-label">Ready</span>
+            <span id="prog-pct">0%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><div class="stat-n" id="st-wpm">—</div><div class="stat-l">avg wpm</div></div>
+          <div class="stat"><div class="stat-n" id="st-chars">0</div><div class="stat-l">chars sent</div></div>
+          <div class="stat"><div class="stat-n" id="st-typos">0</div><div class="stat-l">typos</div></div>
+          <div class="stat"><div class="stat-n" id="st-time">0s</div><div class="stat-l">elapsed</div></div>
+        </div>
+        <div class="log" id="run-log"></div>
+      </div>
+    </div>
+
+    <!-- TAB: SETTINGS -->
+    <div class="tab-pane" id="tab-settings">
+      <div class="card">
+        <div class="card-title">Speed</div>
+        <div class="slider-label">Base typing speed</div>
+        <div class="slider-row">
+          <input type="range" id="s-wpm" min="10" max="200" value="65" step="1" oninput="updateSlider(this,'sv-wpm',v=>v+' wpm');saveSettings()">
+          <span class="slider-val" id="sv-wpm">65 wpm</span>
+        </div>
+        <div class="slider-label">Speed variance (human feel)</div>
+        <div class="slider-row">
+          <input type="range" id="s-var" min="0" max="100" value="35" step="1" oninput="updateSlider(this,'sv-var',v=>v+'%');saveSettings()">
+          <span class="slider-val" id="sv-var">35%</span>
+        </div>
+        <div class="slider-label">Burst typing — occasional fast streaks</div>
+        <div class="slider-row">
+          <input type="range" id="s-burst" min="0" max="80" value="15" step="1" oninput="updateSlider(this,'sv-burst',v=>v+'%');saveSettings()">
+          <span class="slider-val" id="sv-burst">15%</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Pauses</div>
+        <div class="slider-label">Random pause frequency</div>
+        <div class="slider-row">
+          <input type="range" id="s-pfreq" min="0" max="25" value="4" step="1" oninput="updateSlider(this,'sv-pfreq',v=>v+'%');saveSettings()">
+          <span class="slider-val" id="sv-pfreq">4%</span>
+        </div>
+        <div class="input-row">
+          <div>
+            <div class="slider-label">Pause min (ms)</div>
+            <input type="text" id="s-pmin" value="300" oninput="saveSettings()">
+          </div>
+          <div>
+            <div class="slider-label">Pause max (ms)</div>
+            <input type="text" id="s-pmax" value="1800" oninput="saveSettings()">
+          </div>
+        </div>
+        <div class="slider-label">Extra pause after punctuation (ms)</div>
+        <div class="slider-row">
+          <input type="range" id="s-ppunct" min="0" max="800" value="200" step="10" oninput="updateSlider(this,'sv-ppunct',v=>v+'ms');saveSettings()">
+          <span class="slider-val" id="sv-ppunct">200ms</span>
+        </div>
+        <div class="slider-label">Extra pause after newline (ms)</div>
+        <div class="slider-row">
+          <input type="range" id="s-pnl" min="0" max="2000" value="400" step="50" oninput="updateSlider(this,'sv-pnl',v=>v+'ms');saveSettings()">
+          <span class="slider-val" id="sv-pnl">400ms</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Realism</div>
+        <div class="slider-label">Typo rate</div>
+        <div class="slider-row">
+          <input type="range" id="s-typo" min="0" max="15" value="3" step="1" oninput="updateSlider(this,'sv-typo',v=>v+'%');saveSettings()">
+          <span class="slider-val" id="sv-typo">3%</span>
+        </div>
+        <div class="slider-label">Typo fix rate (backspace chance)</div>
+        <div class="slider-row">
+          <input type="range" id="s-fix" min="0" max="100" value="75" step="1" oninput="updateSlider(this,'sv-fix',v=>v+'%');saveSettings()">
+          <span class="slider-val" id="sv-fix">75%</span>
+        </div>
+        <div class="slider-label">Chunk size — chars per API call <span class="badge">higher = faster but less natural</span></div>
+        <div class="slider-row">
+          <input type="range" id="s-chunk" min="1" max="20" value="3" step="1" oninput="updateSlider(this,'sv-chunk',v=>v);saveSettings()">
+          <span class="slider-val" id="sv-chunk">3</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">API settings</div>
+        <div class="input-group">
+          <label>Google OAuth Client ID</label>
+          <input type="text" id="s-client-id" placeholder="YOUR_CLIENT_ID.apps.googleusercontent.com" oninput="saveSettings()">
+        </div>
+        <div class="input-group" style="margin-bottom:0">
+          <label>Authorized redirect URI (must match Google Cloud Console)</label>
+          <input type="text" id="s-redirect" placeholder="https://yoursite.com or file:///..." oninput="saveSettings()" readonly>
+          <p style="font-size:11px;color:var(--text3);margin-top:4px">Auto-detected from current page URL. Add this exact URI to your OAuth app's allowed redirect URIs.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: SETUP GUIDE -->
+    <div class="tab-pane" id="tab-setup">
+      <div class="card">
+        <div class="card-title">How to set up (one-time, ~5 minutes)</div>
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>Go to Google Cloud Console</strong>
+            <p>Open <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a>, create a new project (or use an existing one). Name it anything, e.g. <em>Autotyper</em>.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>Enable the Google Docs API</strong>
+            <p>In the sidebar go to <em>APIs &amp; Services → Library</em>, search for <em>Google Docs API</em>, and click Enable.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>Create OAuth credentials</strong>
+            <p>Go to <em>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</em>. Choose <em>Web application</em>. Under <em>Authorized redirect URIs</em>, add the URI shown in the Settings tab. Click Create.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <strong>Configure consent screen</strong>
+            <p>Go to <em>OAuth consent screen</em>. Set app name, add your email as a test user. Add the scope <code>https://www.googleapis.com/auth/documents</code>.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <strong>Paste your Client ID</strong>
+            <p>Copy the Client ID (looks like <code>123456.apps.googleusercontent.com</code>) and paste it in the <em>Settings</em> tab under API settings.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <strong>Sign in and start typing</strong>
+            <p>Go to the Type tab, paste your Google Doc URL, sign in with Google, paste your text, and hit Start. The tool will type into your doc character by character with realistic timing.</p>
+          </div>
+        </div>
+        <div style="background:var(--blue-bg);border:1px solid var(--blue);border-radius:var(--radius-sm);padding:12px 14px;font-size:13px;color:var(--blue);margin-top:4px">
+          <strong>Note:</strong> This tool uses the Google Docs REST API — it sends batches of characters to your doc on a realistic timer. It's not injecting keystrokes but it produces the same result in the doc. Your OAuth token is only stored in memory (never persisted to disk).
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const STORAGE_KEY = 'autotyper_v2';
+
+let state = {
+  sessions: [],
+  currentId: null,
+  settings: {
+    wpm: 65, variance: 35, burst: 15,
+    pauseFreq: 4, pauseMin: 300, pauseMax: 1800,
+    pausePunct: 200, pauseNewline: 400,
+    typoRate: 3, fixRate: 75, chunk: 3,
+    clientId: ''
+  }
+};
+
+let authToken = null;
+let typingActive = false;
+let typingAbort = false;
+let typingTimeout = null;
+let runStats = { chars: 0, typos: 0, startTime: 0 };
+
+function genId(){ return Math.random().toString(36).slice(2,10); }
+
+function loadState(){
+  try{
+    const s = localStorage.getItem(STORAGE_KEY);
+    if(s) state = Object.assign(state, JSON.parse(s));
+  }catch(e){}
+  if(!state.sessions.length) newSession(true);
+  if(!state.currentId && state.sessions.length) state.currentId = state.sessions[0].id;
+}
+
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+function newSession(silent){
+  const id = genId();
+  state.sessions.unshift({ id, name: 'New session', docUrl: '', text: '', startPos: 0, created: Date.now() });
+  state.currentId = id;
+  saveState();
+  if(!silent){ renderSidebar(); loadSessionIntoUI(); }
+}
+
+function deleteSession(id, e){
+  e.stopPropagation();
+  state.sessions = state.sessions.filter(s=>s.id!==id);
+  if(state.currentId===id) state.currentId = state.sessions[0]?.id || null;
+  if(!state.sessions.length) newSession(true);
+  saveState(); renderSidebar(); loadSessionIntoUI();
+}
+
+function switchSession(id){
+  saveCurrentSession();
+  state.currentId = id;
+  saveState(); renderSidebar(); loadSessionIntoUI();
+}
+
+function getCurrentSession(){
+  return state.sessions.find(s=>s.id===state.currentId);
+}
+
+function saveCurrentSession(){
+  const sess = getCurrentSession();
+  if(!sess) return;
+  sess.name = document.getElementById('session-name').value || 'Untitled';
+  sess.docUrl = document.getElementById('doc-url').value;
+  sess.text = document.getElementById('typing-text').value;
+  sess.startPos = parseInt(document.getElementById('start-pos').value)||0;
+  saveState(); renderSidebar();
+}
+
+function loadSessionIntoUI(){
+  const sess = getCurrentSession();
+  if(!sess) return;
+  document.getElementById('session-name').value = sess.name||'';
+  document.getElementById('doc-url').value = sess.docUrl||'';
+  document.getElementById('typing-text').value = sess.text||'';
+  document.getElementById('start-pos').value = sess.startPos||0;
+  parseDocId(); updateCharCount();
+}
+
+function renderSidebar(){
+  const list = document.getElementById('session-list');
+  list.innerHTML = '';
+  state.sessions.forEach(sess=>{
+    const d = document.createElement('div');
+    d.className = 'session-item'+(sess.id===state.currentId?' active':'');
+    d.onclick = ()=>switchSession(sess.id);
+    const words = sess.text ? (sess.text.trim().split(/\s+/).length)+' words' : 'empty';
+    d.innerHTML = `<div class="session-item-info">
+      <div class="session-item-name">${esc(sess.name)}</div>
+      <div class="session-item-meta">${words}</div>
+    </div>
+    <span class="session-item-del" onclick="deleteSession('${sess.id}',event)" title="Delete">×</span>`;
+    list.appendChild(d);
+  });
+}
+
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function parseDocId(){
+  const url = document.getElementById('doc-url').value;
+  const m = url.match(/\/document\/d\/([^\/\?]+)/);
+  const display = document.getElementById('doc-id-display');
+  if(m){
+    document.getElementById('doc-id-text').textContent = 'Doc ID: '+m[1];
+    display.style.display='flex';
+  } else {
+    display.style.display='none';
+  }
+}
+
+function getDocId(){
+  const url = document.getElementById('doc-url').value;
+  const m = url.match(/\/document\/d\/([^\/\?]+)/);
+  return m?m[1]:null;
+}
+
+function updateCharCount(){
+  const text = document.getElementById('typing-text').value;
+  const chars = text.length;
+  const words = text.trim().length ? text.trim().split(/\s+/).length : 0;
+  const wpm = parseInt(document.getElementById('s-wpm').value)||65;
+  const mins = words/wpm;
+  const timeStr = mins<1 ? Math.round(mins*60)+'s' : Math.round(mins)+'m '+Math.round((mins%1)*60)+'s';
+  document.getElementById('char-count').textContent = chars.toLocaleString();
+  document.getElementById('word-count').textContent = words.toLocaleString();
+  document.getElementById('time-est').textContent = words ? timeStr : '—';
+}
+
+function saveSettings(){
+  const g = id=>document.getElementById(id);
+  state.settings = {
+    wpm: parseInt(g('s-wpm').value)||65,
+    variance: parseInt(g('s-var').value)||35,
+    burst: parseInt(g('s-burst').value)||15,
+    pauseFreq: parseInt(g('s-pfreq').value)||4,
+    pauseMin: parseInt(g('s-pmin').value)||300,
+    pauseMax: parseInt(g('s-pmax').value)||1800,
+    pausePunct: parseInt(g('s-ppunct').value)||200,
+    pauseNewline: parseInt(g('s-pnl').value)||400,
+    typoRate: parseInt(g('s-typo').value)||3,
+    fixRate: parseInt(g('s-fix').value)||75,
+    chunk: parseInt(g('s-chunk').value)||3,
+    clientId: g('s-client-id').value.trim()
+  };
+  saveState();
+}
+
+function loadSettingsIntoUI(){
+  const s = state.settings;
+  const g = id=>document.getElementById(id);
+  g('s-wpm').value=s.wpm; g('sv-wpm').textContent=s.wpm+' wpm';
+  g('s-var').value=s.variance; g('sv-var').textContent=s.variance+'%';
+  g('s-burst').value=s.burst; g('sv-burst').textContent=s.burst+'%';
+  g('s-pfreq').value=s.pauseFreq; g('sv-pfreq').textContent=s.pauseFreq+'%';
+  g('s-pmin').value=s.pauseMin;
+  g('s-pmax').value=s.pauseMax;
+  g('s-ppunct').value=s.pausePunct; g('sv-ppunct').textContent=s.pausePunct+'ms';
+  g('s-pnl').value=s.pauseNewline; g('sv-pnl').textContent=s.pauseNewline+'ms';
+  g('s-typo').value=s.typoRate; g('sv-typo').textContent=s.typoRate+'%';
+  g('s-fix').value=s.fixRate; g('sv-fix').textContent=s.fixRate+'%';
+  g('s-chunk').value=s.chunk; g('sv-chunk').textContent=s.chunk;
+  if(s.clientId) g('s-client-id').value=s.clientId;
+  g('s-redirect').value = window.location.href.split('?')[0].split('#')[0];
+}
+
+function updateSlider(el, valId, fmt){
+  document.getElementById(valId).textContent = fmt(el.value);
+}
+
+function switchTab(name, el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+/* ── OAuth ── */
+function startOAuth(){
+  const clientId = document.getElementById('s-client-id').value.trim() || state.settings.clientId;
+  if(!clientId){ alert('Paste your Google OAuth Client ID in Settings first.'); switchTab('settings',document.querySelectorAll('.tab')[1]); return; }
+  const redirect = document.getElementById('s-redirect').value;
+  const scope = encodeURIComponent('https://www.googleapis.com/auth/documents');
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirect)}&response_type=token&scope=${scope}&prompt=consent`;
+  window.location.href = url;
+}
+
+function handleOAuthCallback(){
+  const hash = window.location.hash.slice(1);
+  const params = new URLSearchParams(hash);
+  if(params.has('access_token')){
+    authToken = params.get('access_token');
+    history.replaceState(null,'',window.location.pathname);
+    setAuthUI(true);
+    addLog('Signed in to Google ✓', 'ok');
+  }
+}
+
+function signOut(){
+  authToken = null;
+  setAuthUI(false);
+  addLog('Signed out');
+}
+
+function setAuthUI(ok){
+  const badge = document.getElementById('auth-badge');
+  const status = document.getElementById('auth-status');
+  const signinBtn = document.getElementById('btn-signin');
+  const signoutBtn = document.getElementById('btn-signout');
+  if(ok){
+    badge.textContent='connected'; badge.style.background='var(--green-bg)'; badge.style.color='var(--green)';
+    status.className='auth-box ok'; status.innerHTML='<div class="dot"></div> Signed in — ready to type';
+    signinBtn.style.display='none'; signoutBtn.style.display='inline-flex';
+  } else {
+    badge.textContent='not connected'; badge.style.background=''; badge.style.color='';
+    status.className='auth-box info'; status.innerHTML='<div class="dot"></div> Sign in to allow writing to your Google Doc';
+    signinBtn.style.display='inline-flex'; signoutBtn.style.display='none';
+  }
+}
+
+/* ── Typing engine ── */
+const NEIGHBORS={a:'qwsz',b:'vghn',c:'xdfv',d:'sxcfe',e:'wrsdf',f:'dgcvrt',g:'fhbvty',
+  h:'gjnbyu',i:'ujko',j:'hknmu',k:'jlim',l:'kop',m:'njk',n:'bmhj',
+  o:'ilkp',p:'ol',q:'wa',r:'etdf',s:'azxdew',t:'rfgy',u:'yhji',
+  v:'cfgb',w:'qase',x:'zsdc',y:'tghu',z:'asx'};
+
+function nearbyKey(ch){
+  const c=ch.toLowerCase();
+  const n=NEIGHBORS[c];
+  if(!n) return ch;
+  return n[Math.floor(Math.random()*n.length)];
+}
+
+function sleep(ms){ return new Promise(r=>{ typingTimeout=setTimeout(r,ms); }); }
+
+function charDelay(ch){
+  const s = state.settings;
+  const baseMs = (60/s.wpm)*(1/5)*1000;
+  const varFactor = 1 + (Math.random()*2-1)*(s.variance/100);
+  let delay = baseMs * varFactor;
+  if(Math.random()<s.burst/100) delay *= 0.35;
+  return Math.max(20, delay);
+}
+
+function buildTypoSequence(intended, text, pos){
+  const seq = [];
+  const rate = state.settings.typoRate/100;
+  const fixRate = state.settings.fixRate/100;
+  for(let i=0;i<intended.length;i++){
+    const ch = intended[i];
+    if(ch.length===1 && ch.match(/[a-z]/i) && Math.random()<rate){
+      const wrong = nearbyKey(ch);
+      seq.push({type:'insert',text:wrong});
+      runStats.typos++;
+      if(Math.random()<fixRate){
+        seq.push({type:'delete',count:1});
+        seq.push({type:'insert',text:ch});
+      }
+    } else {
+      seq.push({type:'insert',text:ch});
+    }
+  }
+  return seq;
+}
+
+async function insertTextToDoc(docId, text, index){
+  if(!authToken) throw new Error('Not authenticated');
+  const body = {
+    requests:[{
+      insertText:{ location:{index}, text }
+    }]
+  };
+  const res = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+authToken,'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  if(!res.ok){
+    const err = await res.json().catch(()=>({}));
+    throw new Error((err.error?.message)||'API error '+res.status);
+  }
+}
+
+async function deleteFromDoc(docId, startIndex, endIndex){
+  if(!authToken) throw new Error('Not authenticated');
+  const body = {
+    requests:[{
+      deleteContentRange:{ range:{ startIndex, endIndex } }
+    }]
+  };
+  const res = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+authToken,'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  if(!res.ok){
+    const err = await res.json().catch(()=>({}));
+    throw new Error((err.error?.message)||'API error '+res.status);
+  }
+}
+
+async function getDocLength(docId){
+  const res = await fetch(`https://docs.googleapis.com/v1/documents/${docId}`,{
+    headers:{'Authorization':'Bearer '+authToken}
+  });
+  if(!res.ok) throw new Error('Could not fetch doc info');
+  const doc = await res.json();
+  let end = 1;
+  if(doc.body?.content){
+    const last = doc.body.content[doc.body.content.length-1];
+    end = last?.endIndex||1;
+  }
+  return end;
+}
+
+async function startTyping(){
+  if(typingActive) return;
+  if(!authToken){ addLog('Not signed in to Google','err'); return; }
+  const docId = getDocId();
+  if(!docId){ addLog('No valid Google Doc URL','err'); return; }
+  const text = document.getElementById('typing-text').value;
+  if(!text.trim()){ addLog('No text to type','err'); return; }
+
+  typingActive = true;
+  typingAbort = false;
+  document.getElementById('btn-start').disabled=true;
+  document.getElementById('btn-stop').disabled=false;
+  runStats = { chars:0, typos:0, startTime:Date.now() };
+
+  addLog('Fetching doc length…');
+  let docLen;
+  try{
+    docLen = await getDocLength(docId);
+    addLog('Doc end index: '+docLen, 'ok');
+  }catch(e){
+    addLog('Error: '+e.message,'err');
+    stopTyping(); return;
+  }
+
+  const startPos = parseInt(document.getElementById('start-pos').value)||0;
+  let insertIndex = docLen - 1 + startPos;
+  const total = text.length;
+  let charPos = 0;
+
+  setStatus('Typing…');
+  addLog(`Starting — ${total} chars at ~${state.settings.wpm} wpm`);
+
+  const s = state.settings;
+
+  while(charPos < total && !typingAbort){
+    const chunkSize = s.chunk;
+    const chunk = text.slice(charPos, charPos+chunkSize);
+    const ops = buildTypoSequence(chunk, text, charPos);
+
+    for(const op of ops){
+      if(typingAbort) break;
+      if(op.type==='insert'){
+        try{
+          await insertTextToDoc(docId, op.text, insertIndex);
+          insertIndex += op.text.length;
+          runStats.chars += op.text.length;
+        }catch(e){
+          addLog('API error: '+e.message,'err');
+          if(e.message.includes('401')||e.message.includes('403')){
+            addLog('Token expired — please sign in again','err');
+            stopTyping(); return;
+          }
+        }
+        const lastCh = op.text.slice(-1);
+        let delay = charDelay(lastCh)*op.text.length;
+        if('.!?,;:'.includes(lastCh)) delay += s.pausePunct;
+        if(lastCh==='\n') delay += s.pauseNewline;
+        await sleep(delay);
+      } else if(op.type==='delete'){
+        try{
+          await deleteFromDoc(docId, insertIndex-op.count, insertIndex);
+          insertIndex -= op.count;
+          runStats.chars += op.count;
+        }catch(e){ addLog('Delete error: '+e.message,'err'); }
+        await sleep(charDelay('a')*2);
+      }
+    }
+
+    charPos += chunkSize;
+
+    if(Math.random()<s.pauseFreq/100){
+      const pauseMs = s.pauseMin + Math.random()*(s.pauseMax-s.pauseMin);
+      setStatus('Thinking… '+Math.round(pauseMs/1000)+'s');
+      addLog('Taking a break ('+Math.round(pauseMs)+'ms)');
+      await sleep(pauseMs);
+      setStatus('Typing…');
+    }
+
+    const pct = Math.round(charPos/total*100);
+    setProgress(pct, charPos+'/'+total+' chars');
+    updateStats();
+  }
+
+  if(!typingAbort){
+    setProgress(100,'Done');
+    setStatus('Finished typing!');
+    addLog('Completed — '+runStats.chars+' chars, '+runStats.typos+' typos', 'ok');
+  }
+  typingActive=false;
+  document.getElementById('btn-start').disabled=false;
+  document.getElementById('btn-stop').disabled=true;
+}
+
+function stopTyping(){
+  typingAbort=true;
+  if(typingTimeout) clearTimeout(typingTimeout);
+  typingActive=false;
+  document.getElementById('btn-start').disabled=false;
+  document.getElementById('btn-stop').disabled=true;
+  setStatus('Stopped.');
+  addLog('Stopped by user','warn');
+}
+
+function resetRun(){
+  stopTyping();
+  setProgress(0,'Ready');
+  setStatus('');
+  runStats={chars:0,typos:0,startTime:0};
+  document.getElementById('st-wpm').textContent='—';
+  document.getElementById('st-chars').textContent='0';
+  document.getElementById('st-typos').textContent='0';
+  document.getElementById('st-time').textContent='0s';
+  document.getElementById('run-log').innerHTML='';
+}
+
+function setStatus(msg){ document.getElementById('typing-status').textContent=msg; }
+function setProgress(pct,label){
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-pct').textContent=pct+'%';
+  document.getElementById('prog-label').textContent=label;
+}
+function updateStats(){
+  const elapsed=(Date.now()-runStats.startTime)/1000/60;
+  const words=runStats.chars/5;
+  const wpm=elapsed>0?Math.round(words/elapsed):0;
+  document.getElementById('st-wpm').textContent=wpm||'—';
+  document.getElementById('st-chars').textContent=runStats.chars.toLocaleString();
+  document.getElementById('st-typos').textContent=runStats.typos;
+  const secs=Math.round((Date.now()-runStats.startTime)/1000);
+  document.getElementById('st-time').textContent=secs<60?secs+'s':Math.floor(secs/60)+'m'+secs%60+'s';
+}
+
+function addLog(msg, type){
+  const log = document.getElementById('run-log');
+  const now = new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const d = document.createElement('div');
+  d.className='log-entry'+(type?' '+type:'');
+  d.textContent=now+' '+msg;
+  log.appendChild(d);
+  log.scrollTop=log.scrollHeight;
+}
+
+/* ── Init ── */
+loadState();
+renderSidebar();
+loadSessionIntoUI();
+loadSettingsIntoUI();
+handleOAuthCallback();
+updateCharCount();
+</script>
+</body>
+</html>
